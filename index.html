@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MedCore AI - Hospital Management</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #06090c;
+            --bg-secondary: #0c1216;
+            --fg: #e8f0f5;
+            --fg-muted: #6b8294;
+            --accent: #00d4aa;
+            --accent-glow: rgba(0, 212, 170, 0.4);
+            --danger: #ff4d6a;
+            --warning: #ffb830;
+            --success: #00d4aa;
+            --card: rgba(12, 22, 32, 0.95);
+            --card-border: rgba(0, 212, 170, 0.12);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: 'DM Sans', sans-serif;
+            background: var(--bg);
+            color: var(--fg);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        h1, h2, h3, h4, h5, h6 { font-family: 'Space Grotesk', sans-serif; }
+
+        .bg-atmosphere {
+            position: fixed; inset: 0;
+            background: 
+                radial-gradient(ellipse 80% 50% at 20% 40%, rgba(0, 212, 170, 0.08), transparent),
+                radial-gradient(ellipse 60% 40% at 80% 60%, rgba(0, 150, 255, 0.05), transparent);
+            pointer-events: none; z-index: 0;
+        }
+
+        .bg-grid {
+            position: fixed; inset: 0;
+            background-image: 
+                linear-gradient(rgba(0, 212, 170, 0.025) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 212, 170, 0.025) 1px, transparent 1px);
+            background-size: 60px 60px;
+            pointer-events: none; z-index: 0;
+            mask-image: radial-gradient(ellipse at center, black 30%, transparent 80%);
+        }
+
+        #particles-container {
+            position: fixed; inset: 0; width: 100%; height: 100%;
+            overflow: hidden; pointer-events: none; z-index: 1; 
+        }
+
+        .particle {
+            position: absolute;
+            background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.3), var(--accent));
+            border-radius: 50%;
+            opacity: 0;
+            box-shadow: 0 0 8px var(--accent-glow);
+            backface-visibility: hidden;
+        }
+
+        @keyframes floatBubble {
+            0% { opacity: 0; transform: translateY(100vh) scale(0) translateX(0); }
+            10% { opacity: 0.8; }
+            25% { transform: translateY(75vh) scale(1) translateX(20px); }
+            50% { transform: translateY(50vh) scale(1) translateX(-20px); }
+            75% { transform: translateY(25vh) scale(1) translateX(15px); }
+            90% { opacity: 0.8; }
+            100% { opacity: 0; transform: translateY(-10vh) scale(1) translateX(0); }
+        }
+
+        .spark {
+            position: absolute;
+            width: 2px;
+            height: 2px;
+            background: #fff;
+            border-radius: 50%;
+            opacity: 0;
+            box-shadow: 0 0 4px #fff, 0 0 10px var(--accent);
+        }
+
+        @keyframes sparkMove {
+            0% { opacity: 0; transform: translateY(100vh) scale(0.5); }
+            10% { opacity: 1; }
+            90% { opacity: 1; }
+            100% { opacity: 0; transform: translateY(-10vh) scale(0); }
+        }
+
+        .scan-line {
+            position: fixed; top: 0; left: 0;
+            width: 100%; height: 2px;
+            background: linear-gradient(90deg, transparent, var(--accent), transparent);
+            opacity: 0.4;
+            animation: scanMove 5s linear infinite;
+            pointer-events: none; z-index: 2;
+            box-shadow: 0 0 20px var(--accent);
+        }
+
+        @keyframes scanMove {
+            0% { top: 0%; opacity: 0; } 5% { opacity: 0.6; } 95% { opacity: 0.6; } 100% { top: 100%; opacity: 0; }
+        }
+
+        #signup-page.page-hidden { display: none !important; }
+        #dashboard-page.page-hidden { display: none !important; }
+        
+        .signup-container { min-height: 100vh; display: flex; position: relative; z-index: 10; }
+        
+        .input-group { position: relative; margin-bottom: 1.5rem; }
+        
+        .std-input {
+            width: 100%;
+            padding: 18px 16px 8px;
+            background: rgba(0, 0, 0, 0.4);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 12px;
+            color: var(--fg);
+            font-size: 16px;
+            transition: all 0.3s ease;
+            outline: none;
+        }
+        .std-input:focus { 
+            border-color: var(--accent); 
+            background: rgba(0, 212, 170, 0.05); 
+            box-shadow: 0 0 0 3px rgba(0, 212, 170, 0.1);
+        }
+        
+        input:-webkit-autofill {
+            -webkit-box-shadow: 0 0 0 1000px var(--bg) inset !important;
+            -webkit-text-fill-color: var(--fg) !important;
+        }
+
+        .float-label {
+            position: absolute; left: 16px; top: 50%;
+            transform: translateY(-50%);
+            color: var(--fg-muted);
+            pointer-events: none;
+            transition: all 0.3s ease;
+        }
+        .std-input:focus + .float-label, .std-input:not(:placeholder-shown) + .float-label {
+            top: 8px; transform: translateY(0);
+            font-size: 11px; color: var(--accent);
+            text-transform: uppercase; letter-spacing: 0.5px;
+        }
+
+        .field-label { display: block; font-size: 14px; color: var(--fg-muted); margin-bottom: 8px; margin-left: 2px; }
+        
+        .mobile-wrapper { display: flex; align-items: center; background: rgba(0, 0, 0, 0.4); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; height: 58px; transition: all 0.3s ease; }
+        .mobile-wrapper:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(0, 212, 170, 0.1); }
+        .country-code { display: flex; align-items: center; padding: 0 16px; height: 100%; background: rgba(255, 255, 255, 0.03); border-right: 1px solid rgba(255, 255, 255, 0.08); color: var(--fg); font-weight: 600; border-radius: 12px 0 0 12px; }
+        .mobile-input { flex: 1; height: 100%; border: none !important; background: transparent !important; padding: 0 20px !important; font-size: 16px; border-radius: 0 12px 12px 0 !important; outline: none !important; color: var(--fg); }
+        
+        .strength-container { margin-top: 8px; height: 20px; display: flex; align-items: center; gap: 10px; }
+        .strength-bar-bg { flex: 1; height: 4px; background: rgba(255,255,255,0.08); border-radius: 2px; overflow: hidden; }
+        .strength-bar { height: 100%; width: 0; transition: all 0.3s ease; border-radius: 2px; }
+        .strength-text { font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; width: 160px; text-align: right; transition: color 0.3s; }
+        .str-weak { width: 25%; background: var(--danger); }
+        .str-fair { width: 50%; background: var(--warning); }
+        .str-good { width: 75%; background: #7dd87d; }
+        .str-strong { width: 100%; background: var(--success); }
+
+        .btn-submit {
+            width: 100%; padding: 18px;
+            background: linear-gradient(135deg, var(--accent), #00a080);
+            border: none; border-radius: 12px;
+            color: var(--bg); font-weight: 600;
+            font-family: 'Space Grotesk', sans-serif;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            white-space: nowrap; /* Prevent text wrapping */
+        }
+        .btn-submit:hover { transform: translateY(-2px); box-shadow: 0 10px 40px rgba(0, 212, 170, 0.35); }
+        
+        .btn-action {
+            background: rgba(0, 212, 170, 0.15); color: var(--accent);
+            padding: 8px 14px; border-radius: 8px; border: 1px solid transparent;
+            font-size: 12px; font-weight: 600; cursor: pointer;
+            transition: all 0.2s; display: flex; align-items: center; gap: 4px;
+        }
+        .btn-action:hover { background: rgba(0, 212, 170, 0.25); border-color: var(--accent); }
+        .btn-action.added { background: var(--accent); color: var(--bg); }
+
+        .role-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+        .role-option { position: relative; cursor: pointer; }
+        .role-option input { position: absolute; opacity: 0; }
+        .role-option .role-card { padding: 16px; background: rgba(0, 0, 0, 0.3); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 12px; text-align: center; transition: all 0.3s ease; }
+        .role-option input:checked + .role-card { background: rgba(0, 212, 170, 0.1); border-color: var(--accent); box-shadow: 0 0 20px rgba(0, 212, 170, 0.15); }
+        .role-icon { width: 40px; height: 40px; border-radius: 10px; background: rgba(0, 212, 170, 0.1); display: flex; align-items: center; justify-content: center; margin: 0 auto 8px; transition: all 0.3s ease; }
+        .role-option input:checked + .role-card .role-icon { background: rgba(0, 212, 170, 0.2); }
+        .icon-doctor { color: #ff6b6b; } .icon-nurse { color: #ff85c2; } .icon-admin { color: #ffc107; } .icon-staff { color: #8bc8f5; }
+        
+        .card-wrapper { position: relative; z-index: 1; padding: 2px; border-radius: 20px; overflow: hidden; background: rgba(0, 212, 170, 0.08); }
+        
+        .card-wrapper::before { 
+            content: ''; 
+            position: absolute; 
+            top: -2px; left: -400px; 
+            width: 800px; height: 800px; 
+            background: radial-gradient(circle, rgba(0, 212, 170, 1), transparent 50%); 
+            filter: blur(40px); 
+            animation: borderTravel 10s linear infinite; 
+            z-index: -1; 
+            opacity: 0.8;
+            box-shadow: 
+                0 0 60px rgba(0, 212, 170, 0.8),
+                0 0 100px rgba(0, 212, 170, 0.6); 
+        }
+        
+        @keyframes borderTravel { 
+            0% { top: -2px; left: -400px; opacity: 0; } 
+            5% { opacity: 1; } 
+            25% { top: -2px; left: calc(100% - 400px); } 
+            50% { top: calc(100% - 400px); left: calc(100% - 400px); } 
+            75% { top: calc(100% - 400px); left: -400px; } 
+            95% { opacity: 1; } 
+            100% { top: -2px; left: -400px; opacity: 0; } 
+        }
+        .card-inner { background: var(--card); border-radius: 18px; padding: 2rem; position: relative; z-index: 2; border: 1px solid rgba(255, 255, 255, 0.04); }
+        
+        .welcome-overlay { position: fixed; inset: 0; background: radial-gradient(circle at center, #0a0505 0%, #000000 100%); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 1000; opacity: 0; pointer-events: none; transition: opacity 0.5s ease; }
+        .welcome-overlay.show { opacity: 1; pointer-events: auto; }
+        .welcome-text { font-family: 'Space Grotesk', sans-serif; font-size: 24px; color: #888; margin-bottom: 10px; opacity: 0; transform: translateY(20px); transition: all 0.6s ease; }
+        .welcome-overlay.show .welcome-text { opacity: 1; transform: translateY(0); transition-delay: 0.2s; }
+        .username-display { font-family: 'Space Grotesk', sans-serif; font-size: 48px; font-weight: 700; color: white; margin-bottom: 60px; opacity: 0; transform: translateY(20px); text-transform: uppercase; letter-spacing: 2px; }
+        .welcome-overlay.show .username-display { opacity: 1; transform: translateY(0); transition: all 0.6s ease 0.4s; }
+        .heart-container { position: relative; width: 300px; height: 120px; display: flex; align-items: center; justify-content: center; opacity: 0; transform: scale(0.5); transition: all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        .welcome-overlay.show .heart-container { opacity: 1; transform: scale(1); transition-delay: 0.8s; }
+        .heart-svg { width: 100px; height: 100px; fill: #ff4d6a; filter: drop-shadow(0 0 25px rgba(255, 77, 106, 0.9)); position: absolute; z-index: 1; animation: heartBeat 1.2s ease-in-out infinite; animation-delay: 1.3s; }
+        @keyframes heartBeat { 0% { transform: scale(1); } 15% { transform: scale(1.15); } 30% { transform: scale(1); } 45% { transform: scale(1.1); } 60% { transform: scale(1); } }
+        .ecg-line-svg { position: absolute; top: 50%; left: 0; width: 100%; height: 60px; transform: translateY(-50%); z-index: 10; overflow: visible; }
+        .ecg-path { fill: none; stroke: #ff4d6a; stroke-width: 3; stroke-linecap: square; stroke-linejoin: miter; stroke-dasharray: 1000; stroke-dashoffset: 1000; filter: drop-shadow(0 0 10px rgba(255, 77, 106, 1)); }
+        .welcome-overlay.show .ecg-path { animation: drawEcgLeftToRight 2s linear forwards 1.2s; }
+        @keyframes drawEcgLeftToRight { to { stroke-dashoffset: 0; } }
+        
+        .dash-sidebar { width: 280px; border-right: 1px solid var(--card-border); background: var(--bg-secondary); padding: 1.5rem; display: flex; flex-direction: column; height: 100vh; position: fixed; left: 0; top: 0; z-index: 20; transition: transform 0.3s ease; }
+        .sidebar-nav { flex: 1; overflow-y: auto; margin-bottom: 1rem; }
+        .sidebar-footer { border-top: 1px solid var(--card-border); padding-top: 1rem; }
+        .dash-main { margin-left: 280px; min-height: 100vh; padding: 2rem; position: relative; z-index: 10; }
+        .dash-card { background: var(--card); border: 1px solid var(--card-border); backdrop-filter: blur(20px); border-radius: 16px; }
+        
+        .mobile-menu-btn { display: none; position: fixed; top: 1rem; left: 1rem; z-index: 30; background: var(--accent); color: var(--bg); border: none; padding: 10px; border-radius: 8px; cursor: pointer; }
+        
+        @media (max-width: 768px) { 
+            .mobile-menu-btn { display: flex; }
+            .dash-sidebar { transform: translateX(-100%); }
+            .dash-sidebar.mobile-open { transform: translateX(0); }
+            .dash-main { margin-left: 0; padding: 1rem; padding-top: 4rem; } 
+            .signup-left { display: none; } 
+        }
+        
+        .nav-item { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 12px; color: var(--fg-muted); transition: all 0.2s ease; cursor: pointer; font-size: 0.95rem; }
+        .nav-item:hover { background: rgba(255,255,255,0.04); color: var(--fg); }
+        .nav-item.active { background: linear-gradient(90deg, rgba(0,212,170,0.18), transparent); color: var(--accent); border-left: 3px solid var(--accent); padding-left: 13px; }
+        
+        .logout-btn { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 12px; color: var(--danger); transition: all 0.2s ease; background: transparent; border: 1px solid transparent; width: 100%; font-size: 1rem; font-family: inherit; cursor: pointer; }
+        .logout-btn:hover { background: rgba(255, 77, 106, 0.1); border-color: rgba(255, 77, 106, 0.3); }
+        
+        .content-section { display: none !important; animation: fadeIn 0.4s ease; }
+        .content-section.active { display: block !important; }
+        
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(15px); } to { opacity: 1; transform: translateY(0); } }
+
+        .patient-table { width: 100%; border-collapse: collapse; }
+        .patient-table th, .patient-table td { padding: 1rem; text-align: left; border-bottom: 1px solid var(--card-border); }
+        .patient-table th { color: var(--fg-muted); font-weight: 500; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; }
+        .patient-table tbody tr { transition: background 0.2s; }
+        .patient-table tbody tr:hover { background: rgba(0, 212, 170, 0.04); }
+        .status-badge { padding: 5px 12px; border-radius: 20px; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; }
+        .status-stable { background: rgba(0, 212, 170, 0.12); color: var(--accent); }
+        .status-critical { background: rgba(255, 77, 106, 0.12); color: var(--danger); }
+        .status-recovering { background: rgba(255, 184, 48, 0.12); color: var(--warning); }
+
+        .modal-overlay { position: fixed; inset: 0; background: rgba(6, 9, 12, 0.95); backdrop-filter: blur(10px); display: flex; align-items: center; justify-content: center; z-index: 9999; opacity: 0; pointer-events: none; transition: opacity 0.3s ease; }
+        .modal-overlay.show { opacity: 1; pointer-events: auto; }
+        .modal-content { background: var(--bg-secondary); border: 1px solid var(--card-border); padding: 2rem; border-radius: 20px; width: 100%; max-width: 500px; transform: scale(0.9); transition: transform 0.3s ease; box-shadow: 0 25px 80px rgba(0, 0, 0, 0.6); max-height: 90vh; overflow-y: auto; }
+        .modal-overlay.show .modal-content { transform: scale(1); }
+
+        select.std-input { appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%236b8294'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 1rem center; background-size: 1.5em 1.5em; padding-right: 3rem; }
+
+        .live-clock { font-family: 'Space Grotesk', sans-serif; color: var(--accent); font-size: 0.9rem; margin-bottom: 1.5rem; text-align: center; border-bottom: 1px solid var(--card-border); padding-bottom: 1rem; }
+        .live-clock span { color: var(--fg-muted); font-size: 0.8rem; }
+
+        .doctor-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1.5rem; }
+        .doctor-card { background: rgba(0,0,0,0.25); border: 1px solid var(--card-border); border-radius: 16px; padding: 1.5rem; transition: all 0.3s ease; }
+        .doctor-card:hover { transform: translateY(-5px); border-color: var(--accent); box-shadow: 0 15px 40px rgba(0,0,0,0.4); }
+        .doc-avatar { width: 60px; height: 60px; border-radius: 50%; background: linear-gradient(135deg, #1a1a2e, #16213e); display: flex; align-items: center; justify-content: center; font-weight: bold; color: var(--accent); font-size: 1.2rem; margin-bottom: 1rem; border: 2px solid var(--accent); }
+        .doc-status { display: inline-flex; align-items: center; gap: 6px; font-size: 0.75rem; font-weight: 600; padding: 5px 12px; border-radius: 20px; }
+        .status-available { background: rgba(0, 212, 170, 0.15); color: var(--accent); }
+        .status-unavailable { background: rgba(255, 77, 106, 0.15); color: var(--danger); }
+        .status-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: pulse 2s infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+        .appt-item { background: rgba(0,0,0,0.25); border-left: 3px solid var(--accent); padding: 1rem; margin-bottom: 0.75rem; border-radius: 0 10px 10px 0; display: flex; justify-content: space-between; align-items: center; }
+
+        .billing-grid { display: grid; grid-template-columns: 1fr 350px; gap: 2rem; }
+        @media (max-width: 900px) { .billing-grid { grid-template-columns: 1fr; } }
+        .billing-item { display: flex; justify-content: space-between; align-items: center; padding: 1rem; border-bottom: 1px solid var(--card-border); }
+        .billing-item:hover { background: rgba(0, 212, 170, 0.04); }
+        .price-tag { font-family: 'Space Grotesk', sans-serif; color: var(--accent); font-weight: 600; }
+        .total-box { background: rgba(0, 212, 170, 0.06); border: 1px solid rgba(0, 212, 170, 0.25); border-radius: 16px; padding: 1.5rem; }
+        .total-price { font-family: 'Space Grotesk', sans-serif; font-size: 2rem; font-weight: 700; color: var(--accent); }
+
+        .facility-card { background: linear-gradient(145deg, rgba(20,30,40,0.9), rgba(10,15,20,0.95)); border: 1px solid var(--card-border); border-radius: 16px; padding: 1.5rem; transition: all 0.3s ease; position: relative; overflow: hidden; }
+        .facility-card::before { content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 3px; background: linear-gradient(90deg, var(--accent), transparent); }
+        .facility-card:hover { transform: translateY(-5px); border-color: var(--accent); }
+        .facility-icon { width: 50px; height: 50px; background: rgba(0, 212, 170, 0.1); border-radius: 12px; display: flex; align-items: center; justify-content: center; margin-bottom: 1rem; color: var(--accent); }
+
+        .ai-container { display: flex; flex-direction: column; height: 70vh; background: rgba(0,0,0,0.25); border-radius: 16px; border: 1px solid var(--card-border); }
+        .ai-header { padding: 1.5rem; border-bottom: 1px solid var(--card-border); display: flex; align-items: center; gap: 1rem; }
+        .ai-chat { flex: 1; padding: 1.5rem; overflow-y: auto; display: flex; flex-direction: column; gap: 1rem; }
+        .ai-msg { max-width: 80%; padding: 1rem 1.25rem; border-radius: 16px; font-size: 0.9rem; line-height: 1.6; }
+        .ai-msg.bot { background: rgba(0, 212, 170, 0.1); border: 1px solid rgba(0, 212, 170, 0.25); align-self: flex-start; border-bottom-left-radius: 4px; }
+        .ai-msg.user { background: rgba(255,255,255,0.06); align-self: flex-end; text-align: right; border-bottom-right-radius: 4px; }
+        .ai-input-area { padding: 1rem; border-top: 1px solid var(--card-border); display: flex; gap: 1rem; }
+        .ai-input { flex: 1; background: rgba(0,0,0,0.4); border: 1px solid var(--card-border); border-radius: 12px; padding: 0 1rem; color: var(--fg); outline: none; }
+        .ai-input:focus { border-color: var(--accent); }
+        .ai-send { background: var(--accent); color: var(--bg); border: none; padding: 0 1.5rem; border-radius: 12px; cursor: pointer; font-weight: 600; }
+
+        .chart-container { padding: 1.5rem; background: rgba(0,0,0,0.2); border-radius: 12px; margin-top: 1.5rem; }
+        .chart-row { display: flex; align-items: center; margin-bottom: 0.75rem; }
+        .chart-label { width: 40px; font-size: 0.8rem; color: var(--fg-muted); font-weight: 500; }
+        .chart-bars { flex: 1; height: 28px; background: rgba(255,255,255,0.04); border-radius: 4px; overflow: hidden; display: flex; }
+        .bar-in { background: linear-gradient(90deg, rgba(0, 212, 170, 0.5), var(--accent)); height: 100%; display: flex; align-items: center; justify-content: flex-end; padding-right: 8px; font-size: 0.7rem; color: var(--bg); font-weight: 700; }
+        .bar-out { background: linear-gradient(90deg, rgba(255, 77, 106, 0.5), var(--danger)); height: 100%; display: flex; align-items: center; padding-left: 8px; font-size: 0.7rem; color: white; font-weight: 700; }
+        .chart-legend { display: flex; gap: 1.5rem; margin-top: 1rem; justify-content: center; }
+        .legend-item { display: flex; align-items: center; gap: 6px; font-size: 0.85rem; color: var(--fg-muted); }
+        .legend-dot { width: 10px; height: 10px; border-radius: 50%; }
+        .ldot-in { background: var(--accent); }
+        .ldot-out { background: var(--danger); }
+
+        .search-input { background: rgba(0,0,0,0.3); border: 1px solid var(--card-border); border-radius: 10px; padding: 10px 16px 10px 40px; color: var(--fg); width: 100%; outline: none; }
+        .search-wrapper { position: relative; flex: 1; }
+        .search-wrapper svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--fg-muted); }
+
+        .fade-up { opacity: 0; transform: translateY(20px); animation: fadeUp 0.6s ease forwards; }
+        @keyframes fadeUp { to { opacity: 1; transform: translateY(0); } }
+        
+        .stat-card { position: relative; overflow: hidden; }
+        .stat-card::before { content: ''; position: absolute; top: 0; left: 0; width: 4px; height: 100%; border-radius: 0 4px 4px 0; }
+        .stat-card.accent::before { background: var(--accent); }
+        .stat-card.blue::before { background: #3b82f6; }
+        .stat-card.purple::before { background: #a855f7; }
+        .stat-card.danger::before { background: var(--danger); }
+    </style>
+</head>
+<body>
+    <div class="bg-atmosphere"></div>
+    <div class="bg-grid"></div>
+
+    <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle menu">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="3" y1="6" x2="21" y2="6"></line>
+            <line x1="3" y1="12" x2="21" y2="12"></line>
+            <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+    </button>
+
+    <!-- SIGNUP PAGE -->
+    <div id="signup-page" class="signup-container">
+        <div class="scan-line"></div>
+        <div id="particles-container"></div>
+        
+        <div class="signup-left hidden lg:flex flex-1 flex-col justify-center items-center p-12 relative z-10">
+            <div class="max-w-md text-center fade-up">
+                <div class="relative w-32 h-32 mx-auto mb-8">
+                    <div class="absolute inset-0 border-2 border-[var(--accent)] rounded-3xl opacity-20 animate-spin" style="animation-duration: 12s;"></div>
+                    <div class="absolute inset-8 bg-gradient-to-br from-[var(--accent)] to-cyan-500 rounded-xl flex items-center justify-center shadow-lg shadow-[var(--accent-glow)]">
+                        <svg class="w-12 h-12 text-[var(--bg)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+                    </div>
+                </div>
+                <h1 class="text-4xl font-bold mb-4">MedCore <span class="text-[var(--accent)]">AI</span></h1>
+                <p class="text-[var(--fg-muted)] text-lg">Advanced Hospital Management System</p>
+            </div>
+        </div>
+
+        <div class="w-full lg:w-[520px] flex items-center justify-center p-6 relative z-10">
+            <div class="w-full max-w-md">
+                <div class="card-wrapper fade-up" style="animation-delay: 0.1s">
+                    <div class="card-inner">
+                        <div class="text-center mb-8">
+                            <h2 class="text-2xl font-bold mb-2">Create Your Account</h2>
+                            <p class="text-[var(--fg-muted)]">Join thousands of healthcare professionals</p>
+                        </div>
+                        <form id="signupForm" autocomplete="off">
+                            <div class="input-group">
+                                <input type="text" id="fullName" class="std-input" placeholder=" " required>
+                                <label class="float-label">Full Name</label>
+                            </div>
+                            <div class="input-group">
+                                <label class="field-label">Mobile Number</label>
+                                <div class="mobile-wrapper">
+                                    <div class="country-code">+91</div>
+                                    <input type="tel" id="mobileNumber" class="mobile-input" placeholder="10-digit number" maxlength="10" inputmode="numeric" required>
+                                </div>
+                            </div>
+                            <div class="input-group mb-0">
+                                <input type="password" id="password" class="std-input" placeholder=" " required>
+                                <label class="float-label">Password</label>
+                            </div>
+                            <div class="strength-container mb-6">
+                                <div class="strength-bar-bg"><div class="strength-bar" id="strengthBar"></div></div>
+                                <div class="strength-text" id="strengthText"></div>
+                            </div>
+                            <div class="mb-6">
+                                <label class="block text-sm text-[var(--fg-muted)] mb-3">Select Your Role</label>
+                                <div class="role-grid">
+                                    <label class="role-option"><input type="radio" name="role" value="doctor" checked><div class="role-card"><div class="role-icon"><svg class="w-5 h-5 icon-doctor" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></div><span class="text-sm font-medium">Doctor</span></div></label>
+                                    <label class="role-option"><input type="radio" name="role" value="nurse"><div class="role-card"><div class="role-icon"><svg class="w-5 h-5 icon-nurse" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg></div><span class="text-sm font-medium">Nurse</span></div></label>
+                                    <label class="role-option"><input type="radio" name="role" value="admin"><div class="role-card"><div class="role-icon"><svg class="w-5 h-5 icon-admin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/></svg></div><span class="text-sm font-medium">Admin</span></div></label>
+                                    <label class="role-option"><input type="radio" name="role" value="staff"><div class="role-card"><div class="role-icon"><svg class="w-5 h-5 icon-staff" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></div><span class="text-sm font-medium">Staff</span></div></label>
+                                </div>
+                            </div>
+                            <button type="submit" class="btn-submit"><span class="btn-text">Create Account</span></button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- WELCOME OVERLAY -->
+    <div class="welcome-overlay" id="welcomeOverlay" role="dialog" aria-hidden="true">
+        <div class="welcome-text">Welcome to MedCore</div>
+        <div class="username-display" id="displayUserName">User Name</div>
+        <div class="heart-container">
+            <svg class="heart-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+            <svg class="ecg-line-svg" viewBox="0 0 300 60" preserveAspectRatio="none" aria-hidden="true"><path class="ecg-path" d="M0,30 L60,30 L65,35 L70,5 L75,55 L80,30 L140,30 L145,35 L150,5 L155,55 L160,30 L220,30 L225,35 L230,5 L235,55 L240,30 L300,30" /></svg>
+        </div>
+    </div>
+
+    <!-- DASHBOARD PAGE -->
+    <div id="dashboard-page" class="page-hidden">
+        <div class="flex">
+            <aside class="dash-sidebar" id="dashSidebar">
+                <div class="flex items-center gap-3 mb-10">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-[var(--accent)] to-teal-600 flex items-center justify-center shadow-lg">
+                        <svg class="w-6 h-6 text-[var(--bg)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+                    </div>
+                    <div><h1 class="text-lg font-bold">MedCore</h1><span class="text-xs text-[var(--accent)] font-medium">AI Powered</span></div>
+                </div>
+                <nav class="sidebar-nav space-y-1" id="sidebarNav" role="navigation">
+                    <a class="nav-item active" data-target="dashboard-content" role="button" tabindex="0"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span>Dashboard</span></a>
+                    <a class="nav-item" data-target="patients-content" role="button" tabindex="0"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Patients</span></a>
+                    <a class="nav-item" data-target="appointments-content" role="button" tabindex="0"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg><span>Appointments</span></a>
+                    <a class="nav-item" data-target="billing-content" role="button" tabindex="0"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg><span>Billing</span></a>
+                    <a class="nav-item" data-target="facilities-content" role="button" tabindex="0"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg><span>Facilities</span></a>
+                    <a class="nav-item" data-target="ai-content" role="button" tabindex="0"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg><span>AI Agent</span></a>
+                </nav>
+                <div class="sidebar-footer">
+                    <div class="dash-card p-4 mb-4">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-full bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center text-sm font-bold" id="userAvatar">DR</div>
+                            <div class="flex-1 min-w-0"><p class="font-medium truncate" id="dashUserName">User</p><p class="text-xs text-[var(--fg-muted)]">Medical Staff</p></div>
+                        </div>
+                    </div>
+                    <button class="logout-btn" id="logoutBtn"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg><span>Logout</span></button>
+                </div>
+            </aside>
+            <main class="dash-main">
+                <!-- Content Sections -->
+                <div id="dashboard-content" class="content-section active">
+                    <header class="mb-8 fade-up"><h2 class="text-3xl font-bold mb-1">Dashboard Overview</h2><p class="text-[var(--fg-muted)]">Real-time hospital statistics</p></header>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+                        <div class="dash-card stat-card accent p-6 fade-up"><p class="text-[var(--fg-muted)] text-sm mb-1">Total Patients</p><p class="text-3xl font-bold text-[var(--accent)]" id="statPatients">--</p></div>
+                        <div class="dash-card stat-card blue p-6 fade-up" style="animation-delay: 0.1s"><p class="text-[var(--fg-muted)] text-sm mb-1">Appointments Today</p><p class="text-3xl font-bold text-blue-400" id="statAppointments">--</p></div>
+                        <div class="dash-card stat-card purple p-6 fade-up" style="animation-delay: 0.2s"><p class="text-[var(--fg-muted)] text-sm mb-1">Active Surgeries</p><p class="text-3xl font-bold text-purple-400" id="statSurgeries">--</p></div>
+                        <div class="dash-card stat-card danger p-6 fade-up" style="animation-delay: 0.3s"><p class="text-[var(--fg-muted)] text-sm mb-1">Emergency Cases</p><p class="text-3xl font-bold text-[var(--danger)]" id="statEmergency">--</p></div>
+                    </div>
+                    <div class="dash-card p-6 fade-up" style="animation-delay: 0.4s"><h3 class="font-bold mb-2">Patient Traffic Analytics</h3><div class="chart-legend"><div class="legend-item"><div class="legend-dot ldot-in"></div><span>Incoming</span></div><div class="legend-item"><div class="legend-dot ldot-out"></div><span>Outgoing</span></div></div><div id="chartArea"></div></div>
+                </div>
+
+                <div id="patients-content" class="content-section">
+                     <header class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-8 fade-up">
+                        <div><h2 class="text-3xl font-bold mb-1">Patient Records</h2><p class="text-[var(--fg-muted)]">Manage patient information</p></div>
+                        <div class="flex gap-3 w-full sm:w-auto items-center">
+                            <div class="search-wrapper flex-1 sm:flex-initial">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                                <input type="text" id="patientSearch" class="search-input" placeholder="Search patients...">
+                            </div>
+                            <button class="btn-submit w-auto px-5 flex-shrink-0" id="openModalBtn">Add Patient</button>
+                        </div>
+                     </header>
+                     <div class="dash-card overflow-hidden fade-up"><table class="patient-table"><thead><tr><th>Name</th><th>Age</th><th>Condition</th><th>Department</th><th>Date</th><th>Time</th><th>Status</th></tr></thead><tbody id="patientTableBody"></tbody></table></div>
+                </div>
+
+                <div id="appointments-content" class="content-section">
+                    <header class="mb-8 fade-up"><h2 class="text-3xl font-bold mb-1">Appointments</h2><p class="text-[var(--fg-muted)]">Book and manage appointments</p></header>
+                    <h3 class="text-xl font-bold mb-4 text-[var(--accent)]">Available Doctors</h3>
+                    <div class="doctor-grid mb-10" id="doctorGrid"></div>
+                    <h3 class="text-xl font-bold mb-4">My Appointments</h3>
+                    <div class="dash-card p-6 fade-up" id="myAppointmentsContainer"><p class="text-[var(--fg-muted)] text-center py-4">No appointments booked yet.</p></div>
+                </div>
+
+                <div id="billing-content" class="content-section">
+                    <header class="mb-8 fade-up"><h2 class="text-3xl font-bold mb-1">Billing & Services</h2><p class="text-[var(--fg-muted)]">Generate invoices</p></header>
+                    <div class="billing-grid">
+                        <div class="dash-card p-6 fade-up"><h3 class="font-bold mb-4">Available Services</h3><div id="billingItemsContainer"></div></div>
+                        <div>
+                            <div class="total-box fade-up sticky top-8"><h3 class="font-bold mb-4">Patient Bill</h3><div class="input-group mb-4"><input type="text" id="billPatientName" class="std-input" placeholder=" " required><label class="float-label">Patient Name</label></div><div id="billSummary" class="mb-4 max-h-40 overflow-y-auto"><p class="text-center text-[var(--fg-muted)] text-sm">No services selected</p></div><div class="border-t border-[var(--card-border)] pt-4 mt-4"><div class="flex justify-between items-center mb-2"><span class="text-[var(--fg-muted)]">Subtotal</span><span id="billSubtotal">₹0</span></div><div class="flex justify-between items-center mb-2"><span class="text-[var(--fg-muted)]">GST (18%)</span><span id="billTax">₹0</span></div><div class="flex justify-between items-center mt-4"><span class="font-bold text-lg">Total Amount</span><span class="total-price" id="billTotal">₹0</span></div></div><button id="generateInvoiceBtn" class="btn-submit mt-6">Generate Invoice</button></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="facilities-content" class="content-section">
+                    <header class="mb-8 fade-up"><h2 class="text-3xl font-bold mb-1">Advanced Facilities</h2><p class="text-[var(--fg-muted)]">State-of-the-art equipment</p></header>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="facilitiesGrid"></div>
+                </div>
+
+                <div id="ai-content" class="content-section">
+                    <header class="mb-8 fade-up"><h2 class="text-3xl font-bold mb-1">AI Medical Assistant</h2><p class="text-[var(--fg-muted)]">Powered by MedCore Neural Engine</p></header>
+                    <div class="ai-container fade-up"><div class="ai-header"><div class="w-10 h-10 rounded-xl bg-gradient-to-br from-[var(--accent)] to-cyan-500 flex items-center justify-center"><svg class="w-6 h-6 text-[var(--bg)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></div><div><h3 class="font-bold">MedCore AI</h3><p class="text-xs text-[var(--accent)]">Online</p></div></div><div class="ai-chat" id="aiChatBox"><div class="ai-msg bot">Hello! I am your AI Medical Assistant. How can I help you today?</div></div><div class="ai-input-area"><input type="text" id="aiUserInput" class="ai-input" placeholder="Type your medical query..."><button id="aiSendBtn" class="ai-send">Send</button></div></div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- Modals -->
+    <div class="modal-overlay" id="patientModal"><div class="modal-content"><div class="flex justify-between items-center mb-2"><h3 class="text-xl font-bold">Add New Patient</h3><button id="closeModalBtn" class="text-[var(--fg-muted)] hover:text-white text-2xl leading-none p-1">&times;</button></div><div class="live-clock" id="liveClock">Loading...</div><form id="addPatientForm"><div class="input-group"><input type="text" id="pName" class="std-input" placeholder=" " required><label class="float-label">Patient Name</label></div><div class="grid grid-cols-2 gap-4"><div class="input-group"><input type="number" id="pAge" class="std-input" placeholder=" " min="0" max="150" required><label class="float-label">Age</label></div><div class="input-group"><label class="field-label">Status</label><select id="pStatus" class="std-input" required><option value="stable">Stable</option><option value="critical">Critical</option><option value="recovering">Recovering</option></select></div></div><div class="input-group"><input type="text" id="pCondition" class="std-input" placeholder=" " required><label class="float-label">Condition</label></div><div class="input-group"><label class="field-label">Department</label><select id="pDept" class="std-input" required><option value="" disabled selected>Select Department</option><option value="Cardiology">Cardiology</option><option value="Surgery">Surgery</option><option value="Pulmonology">Pulmonology</option><option value="Neurology">Neurology</option><option value="General">General</option></select></div><div class="grid grid-cols-2 gap-4"><div class="input-group"><label class="field-label">Date</label><input type="date" id="pDate" class="std-input" required></div><div class="input-group"><label class="field-label">Time</label><input type="time" id="pTime" class="std-input" required></div></div><button type="submit" class="btn-submit mt-4">Save Patient</button></form></div></div>
+    <div class="modal-overlay" id="bookingModal"><div class="modal-content"><div class="flex justify-between items-center mb-2"><h3 class="text-xl font-bold">Book Appointment</h3><button id="closeBookingBtn" class="text-[var(--fg-muted)] hover:text-white text-2xl leading-none p-1">&times;</button></div><p class="text-[var(--fg-muted)] mb-4">Booking for: <span id="bookingDocName" class="text-[var(--accent)] font-bold"></span></p><form id="bookingForm"><input type="hidden" id="bookingDocId"><div class="input-group"><label class="field-label">Select Date</label><input type="date" id="bookingDate" class="std-input" required></div><div class="input-group"><label class="field-label">Select Time</label><input type="time" id="bookingTime" class="std-input" required></div><button type="submit" class="btn-submit mt-4">Confirm Booking</button></form></div></div>
+
+    <script>
+        // ===== DATA =====
+        const patientsData = [ { name: "James Morrison", age: 54, condition: "Myocardial Infarction", dept: "Cardiology", date: "2024-01-15", time: "09:30", status: "critical" }, { name: "Sarah Chen", age: 32, condition: "Appendectomy Recovery", dept: "Surgery", date: "2024-01-15", time: "14:00", status: "recovering" } ];
+        const doctorsData = [ { id: 1, name: "Dr. Evelyn Smith", spec: "Cardiology", available: true }, { id: 2, name: "Dr. Marcus Thorne", spec: "Neurology", available: false }, { id: 3, name: "Dr. Alisha Joy", spec: "Pediatrics", available: true }, { id: 4, name: "Dr. Raj Patel", spec: "Orthopedics", available: true } ];
+        const billingData = [ { id: 1, name: "X-Ray Chest", price: 500 }, { id: 2, name: "MRI Scan", price: 7500 }, { id: 3, name: "Blood Test (CBC)", price: 350 }, { id: 4, name: "ECG", price: 400 } ];
+        const facilitiesData = [ { name: "3 Tesla MRI Scanner", desc: "High-resolution imaging.", status: "Operational" }, { name: "Robotic Surgery System", desc: "Precision surgery.", status: "Operational" } ];
+        const chartData = [ { day: 'Mon', in: 45, out: 30 }, { day: 'Tue', in: 52, out: 48 }, { day: 'Wed', in: 61, out: 55 }, { day: 'Thu', in: 48, out: 40 }, { day: 'Fri', in: 70, out: 65 }, { day: 'Sat', in: 35, out: 20 }, { day: 'Sun', in: 25, out: 15 } ];
+
+        let userAppointments = [];
+        let currentBill = [];
+        let currentPasswordScore = 0;
+
+        document.addEventListener('DOMContentLoaded', function() {
+            // DOM Elements
+            const signupPage = document.getElementById('signup-page');
+            const dashboardPage = document.getElementById('dashboard-page');
+            const welcomeOverlay = document.getElementById('welcomeOverlay');
+            const signupForm = document.getElementById('signupForm');
+            const dashUserName = document.getElementById('dashUserName');
+            const userAvatar = document.getElementById('userAvatar');
+            const displayUserName = document.getElementById('displayUserName');
+            const mobileInput = document.getElementById('mobileNumber');
+            const passwordInput = document.getElementById('password');
+            const strengthBar = document.getElementById('strengthBar');
+            const strengthText = document.getElementById('strengthText');
+            const logoutBtn = document.getElementById('logoutBtn');
+            const navItems = document.querySelectorAll('.nav-item');
+            const contentSections = document.querySelectorAll('.content-section');
+            const particlesContainer = document.getElementById('particles-container');
+            const mobileMenuBtn = document.getElementById('mobileMenuBtn');
+            const dashSidebar = document.getElementById('dashSidebar');
+            const patientModal = document.getElementById('patientModal');
+            const openModalBtn = document.getElementById('openModalBtn');
+            const closeModalBtn = document.getElementById('closeModalBtn');
+            const addPatientForm = document.getElementById('addPatientForm');
+            const liveClockElement = document.getElementById('liveClock');
+            const bookingModal = document.getElementById('bookingModal');
+            const closeBookingBtn = document.getElementById('closeBookingBtn');
+            const generateInvoiceBtn = document.getElementById('generateInvoiceBtn');
+
+            // ===== INIT =====
+            function init() {
+                updateClock();
+                setInterval(updateClock, 1000);
+                createParticles();
+                createSparks();
+                renderPatientList();
+                renderDoctors();
+                renderBilling();
+                renderFacilities();
+                renderChart();
+            }
+
+            function updateClock() {
+                const now = new Date();
+                const el = document.getElementById('liveClock');
+                if (el) el.innerHTML = `<span>${now.toLocaleDateString('en-US', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' })}</span> | ${now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true })}`;
+            }
+
+            // 1. BUBBLES CREATION
+            function createParticles() {
+                if (!particlesContainer) return;
+                for (let i = 0; i < 40; i++) { 
+                    const p = document.createElement('div'); 
+                    p.className = 'particle';
+                    const size = Math.random() * 10 + 4;
+                    p.style.width = p.style.height = `${size}px`;
+                    p.style.left = `${Math.random() * 100}%`;
+                    p.style.animationDuration = `${Math.random() * 15 + 10}s`;
+                    p.style.animationDelay = `${Math.random() * 15}s`;
+                    p.style.animationName = 'floatBubble';
+                    p.style.animationIterationCount = 'infinite';
+                    particlesContainer.appendChild(p);
+                }
+            }
+
+            // 2. SPARKS CREATION
+            function createSparks() {
+                if (!particlesContainer) return;
+                for (let i = 0; i < 20; i++) {
+                    const s = document.createElement('div');
+                    s.className = 'spark';
+                    s.style.left = `${Math.random() * 100}%`;
+                    s.style.animationDuration = `${Math.random() * 2 + 1}s`;
+                    s.style.animationDelay = `${Math.random() * 5}s`;
+                    s.style.animationName = 'sparkMove';
+                    s.style.animationIterationCount = 'infinite';
+                    particlesContainer.appendChild(s);
+                }
+            }
+
+            // ===== VALIDATION =====
+            mobileInput.addEventListener('input', (e) => e.target.value = e.target.value.replace(/[^0-9]/g, ''));
+            passwordInput.addEventListener('input', (e) => {
+                const val = e.target.value; let score = 0;
+                if (val.length >= 8) score++;
+                if (val.match(/[a-z]/) && val.match(/[A-Z]/)) score++;
+                if (val.match(/\d/)) score++;
+                if (val.match(/[^a-zA-Z\d]/)) score++;
+                currentPasswordScore = score;
+                strengthBar.className = 'strength-bar';
+                strengthText.textContent = '';
+                if (val.length === 0) return;
+                const levels = [ { limit: 1, text: 'Weak', color: 'var(--danger)', cls: 'str-weak' }, { limit: 2, text: 'Fair', color: 'var(--warning)', cls: 'str-fair' }, { limit: 3, text: 'Good', color: '#7dd87d', cls: 'str-good' }, { limit: 4, text: 'Strong', color: 'var(--success)', cls: 'str-strong' } ];
+                const level = levels.find(l => score <= l.limit) || levels[levels.length - 1];
+                strengthBar.classList.add(level.cls);
+                strengthText.textContent = level.text;
+                strengthText.style.color = level.color;
+            });
+
+            // ===== RANDOMIZE STATS =====
+            function randomizeDashboardStats() {
+                document.getElementById('statPatients').textContent = (Math.floor(Math.random() * (1500 - 800 + 1)) + 800).toLocaleString();
+                document.getElementById('statAppointments').textContent = Math.floor(Math.random() * (60 - 20 + 1)) + 20;
+                document.getElementById('statSurgeries').textContent = Math.floor(Math.random() * (5 - 1 + 1)) + 1;
+                document.getElementById('statEmergency').textContent = Math.floor(Math.random() * (10 - 1 + 1)) + 1;
+            }
+
+            // ===== SIGNUP =====
+            signupForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                if (currentPasswordScore < 3) { strengthText.textContent = 'Password not strong enough!'; return; }
+                const name = document.getElementById('fullName').value.trim();
+                if (mobileInput.value.length !== 10) { alert("Enter 10 digit number"); return; }
+                
+                displayUserName.textContent = name.toUpperCase();
+                welcomeOverlay.classList.add('show');
+                
+                setTimeout(() => {
+                    dashUserName.textContent = name;
+                    userAvatar.textContent = name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
+                    randomizeDashboardStats();
+                    signupPage.classList.add('page-hidden');
+                    dashboardPage.classList.remove('page-hidden');
+                    setTimeout(() => welcomeOverlay.classList.remove('show'), 500);
+                }, 4000);
+            });
+
+            // ===== LOGOUT =====
+            logoutBtn.addEventListener('click', () => {
+                dashboardPage.classList.add('page-hidden'); signupPage.classList.remove('page-hidden');
+                signupForm.reset(); strengthBar.className = 'strength-bar'; strengthText.textContent = '';
+            });
+
+            // ===== NAVIGATION =====
+            navItems.forEach(item => {
+                item.addEventListener('click', () => {
+                    navItems.forEach(i => i.classList.remove('active'));
+                    item.classList.add('active');
+                    const targetId = item.getAttribute('data-target');
+                    contentSections.forEach(s => { s.classList.remove('active'); if(s.id === targetId) s.classList.add('active'); });
+                    dashSidebar.classList.remove('mobile-open');
+                });
+            });
+
+            mobileMenuBtn.addEventListener('click', () => dashSidebar.classList.toggle('mobile-open'));
+
+            // ===== PATIENTS =====
+            function renderPatientList() {
+                const tbody = document.getElementById('patientTableBody');
+                if (!tbody) return;
+                tbody.innerHTML = patientsData.map(p => `<tr><td class="font-medium">${p.name}</td><td>${p.age}</td><td>${p.condition}</td><td>${p.dept}</td><td>${p.date}</td><td>${p.time}</td><td><span class="status-badge status-${p.status}">${p.status}</span></td></tr>`).join('');
+            }
+            
+            openModalBtn.addEventListener('click', () => {
+                const now = new Date();
+                document.getElementById('pDate').value = now.toISOString().split('T')[0];
+                document.getElementById('pTime').value = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+                patientModal.classList.add('show');
+            });
+            closeModalBtn.addEventListener('click', () => patientModal.classList.remove('show'));
+            
+            // UPDATED: ADD PATIENT
+            addPatientForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const newPatient = {
+                    name: document.getElementById('pName').value,
+                    age: document.getElementById('pAge').value,
+                    condition: document.getElementById('pCondition').value,
+                    dept: document.getElementById('pDept').value,
+                    date: document.getElementById('pDate').value,
+                    time: document.getElementById('pTime').value,
+                    status: document.getElementById('pStatus').value
+                };
+                patientsData.push(newPatient);
+                renderPatientList();
+                addPatientForm.reset();
+                patientModal.classList.remove('show');
+            });
+
+            // ===== APPOINTMENTS =====
+            function renderDoctors() { document.getElementById('doctorGrid').innerHTML = doctorsData.map(doc => `<div class="doctor-card fade-up"><div><div class="doc-avatar">${doc.name.split(' ').map(n=>n[0]).join('').substring(0,2)}</div><h4 class="font-bold text-lg">${doc.name}</h4><p class="text-sm text-[var(--fg-muted)] mb-3">${doc.spec}</p><span class="doc-status ${doc.available ? 'status-available' : 'status-unavailable'}"><span class="status-dot"></span>${doc.available ? 'Available' : 'Unavailable'}</span></div><button class="btn-submit mt-4 text-sm py-3" ${!doc.available ? 'disabled' : ''} onclick="openBooking(${doc.id})">${doc.available ? 'Book' : 'Unavailable'}</button></div>`).join(''); }
+            window.openBooking = function(id) { const doc = doctorsData.find(d => d.id === id); if(!doc || !doc.available) return; document.getElementById('bookingDocId').value = id; document.getElementById('bookingDocName').textContent = doc.name; bookingModal.classList.add('show'); }
+            closeBookingBtn.addEventListener('click', () => bookingModal.classList.remove('show'));
+            document.getElementById('bookingForm').addEventListener('submit', (e) => { e.preventDefault(); const doc = doctorsData.find(d => d.id == document.getElementById('bookingDocId').value); userAppointments.push({ doctor: doc.name, spec: doc.spec, date: document.getElementById('bookingDate').value, time: document.getElementById('bookingTime').value }); renderAppointments(); bookingModal.classList.remove('show'); });
+            function renderAppointments() { const c = document.getElementById('myAppointmentsContainer'); if(userAppointments.length === 0) { c.innerHTML = `<p class="text-center text-[var(--fg-muted)] py-4">No appointments booked yet.</p>`; return; } c.innerHTML = userAppointments.map(a => `<div class="appt-item"><div><p class="font-bold">${a.doctor}</p><p class="text-xs text-[var(--fg-muted)]">${a.spec}</p></div><div class="text-right"><p class="text-[var(--accent)] font-bold">${a.date}</p><p class="text-sm">${a.time}</p></div></div>`).join(''); }
+
+            // ===== BILLING =====
+            function renderBilling() { document.getElementById('billingItemsContainer').innerHTML = billingData.map(item => { const isAdded = currentBill.find(b => b.id === item.id); return `<div class="billing-item"><div><p class="font-medium">${item.name}</p></div><div class="flex items-center gap-4"><span class="price-tag">₹${item.price.toLocaleString('en-IN')}</span><button class="btn-action ${isAdded ? 'added' : ''}" onclick="toggleBillItem(${item.id})">${isAdded ? 'Added' : 'Add'}</button></div></div>`; }).join(''); }
+            window.toggleBillItem = function(id) { const item = billingData.find(d => d.id === id); const existingIndex = currentBill.findIndex(b => b.id === id); if (existingIndex > -1) currentBill.splice(existingIndex, 1); else currentBill.push({ ...item, qty: 1 }); updateBillUI(); renderBilling(); };
+            function updateBillUI() { const summaryDiv = document.getElementById('billSummary'); if (currentBill.length === 0) { summaryDiv.innerHTML = `<p class="text-center text-[var(--fg-muted)] text-sm">No services selected</p>`; document.getElementById('billSubtotal').textContent = '₹0'; document.getElementById('billTax').textContent = '₹0'; document.getElementById('billTotal').textContent = '₹0'; return; } summaryDiv.innerHTML = currentBill.map(item => `<div class="flex justify-between items-center text-sm py-1 border-b border-gray-700"><span>${item.name}</span><span>₹${item.price.toLocaleString('en-IN')}</span></div>`).join(''); const subtotal = currentBill.reduce((sum, item) => sum + item.price, 0); const tax = subtotal * 0.18; document.getElementById('billSubtotal').textContent = `₹${subtotal.toLocaleString('en-IN')}`; document.getElementById('billTax').textContent = `₹${Math.round(tax).toLocaleString('en-IN')}`; document.getElementById('billTotal').textContent = `₹${Math.round(subtotal + tax).toLocaleString('en-IN')}`; }
+
+            // ===== INVOICE =====
+            generateInvoiceBtn.addEventListener('click', () => {
+                const patient = document.getElementById('billPatientName').value.trim();
+                if (!patient) { alert('Please enter patient name'); return; }
+                if (currentBill.length === 0) { alert('Please add services'); return; }
+
+                const subtotal = currentBill.reduce((sum, item) => sum + item.price, 0);
+                const tax = subtotal * 0.18;
+                const total = subtotal + tax;
+                const now = new Date();
+                const dateString = now.toLocaleString('en-IN', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+                
+                let tableRows = '';
+                currentBill.forEach((item, index) => {
+                    tableRows += `<tr><td style="padding:8px; border-bottom:1px solid #eee;">${index + 1}</td><td style="padding:8px; border-bottom:1px solid #eee;">${item.name}</td><td style="padding:8px; border-bottom:1px solid #eee; text-align:center;">${item.qty}</td><td style="padding:8px; border-bottom:1px solid #eee; text-align:right;">₹${item.price.toLocaleString('en-IN')}</td><td style="padding:8px; border-bottom:1px solid #eee; text-align:right;">₹${(item.price * item.qty).toLocaleString('en-IN')}</td></tr>`;
+                });
+
+                const invoiceHTML = `
+                    <!DOCTYPE html><html><head><title>Invoice - ${patient}</title><script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"><\/script><style>body { font-family: 'Segoe UI', sans-serif; background: #f0f2f5; margin: 0; padding: 20px; color: #333; } .paper { background: white; max-width: 800px; margin: 0 auto; padding: 40px; box-shadow: 0 0 15px rgba(0,0,0,0.1); border-radius: 8px; } .header { text-align: center; border-bottom: 2px solid #0d9488; padding-bottom: 20px; margin-bottom: 30px; } .header h1 { color: #0d9488; margin: 0; font-size: 28px; } .header p { color: #666; margin: 5px 0 0; } .details { display: flex; justify-content: space-between; margin-bottom: 30px; } .details p { margin: 5px 0; } table { width: 100%; border-collapse: collapse; margin-bottom: 30px; } th { background: #f8f9fa; text-align: left; padding: 10px; border-bottom: 2px solid #ddd; } .totals { width: 300px; margin-left: auto; } .totals p { display: flex; justify-content: space-between; margin: 5px 0; } .grand-total { border-top: 2px solid #333; padding-top: 10px; margin-top: 10px; font-weight: bold; font-size: 18px; } .footer { margin-top: 50px; text-align: center; color: #888; font-size: 12px; } .btn-container { text-align: center; margin-top: 30px; } .btn { background: #0d9488; color: white; border: none; padding: 12px 30px; font-size: 16px; border-radius: 6px; cursor: pointer; box-shadow: 0 4px 6px rgba(0,0,0,0.1); } .btn:hover { background: #0a7a6e; } @media print { .btn-container { display: none; } }</style></head>
+                    <body><div class="paper" id="invoice-content"><div class="header"><h1>MedCore AI Hospital</h1><p>123 Health Street, Medical District | +91 98765 43210</p></div><div style="text-align:center; background:#e6fffa; color:#0d9488; padding:10px; font-weight:bold; border-radius:4px; margin-bottom:20px;">INVOICE</div><div class="details"><div><p><strong>Patient Name:</strong></p><p style="font-size:18px; color:#0d9488;">${patient}</p></div><div style="text-align:right"><p><strong>Date & Time:</strong> ${dateString}</p><p><strong>Invoice #:</strong> MC${Date.now().toString().slice(-6)}</p></div></div><table><thead><tr><th style="width:5%">#</th><th>Service Description</th><th style="width:10%; text-align:center;">Qty</th><th style="width:15%; text-align:right;">Price</th><th style="width:15%; text-align:right;">Total</th></tr></thead><tbody>${tableRows}</tbody></table><div class="totals"><p><span>Subtotal:</span> <span>₹${subtotal.toLocaleString('en-IN')}</span></p><p><span>GST (18%):</span> <span>₹${Math.round(tax).toLocaleString('en-IN')}</span></p><p class="grand-total"><span>GRAND TOTAL:</span> <span>₹${Math.round(total).toLocaleString('en-IN')}</span></p></div><div class="footer"><p>Thank you for choosing MedCore AI. Get well soon!</p></div></div><div class="btn-container"><button class="btn" onclick="downloadPdf()">Download PDF</button></div><script>function downloadPdf() { var element = document.getElementById('invoice-content'); var opt = { margin: 0.5, filename: 'MedCore_Invoice_${patient}.pdf', image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 2 }, jsPDF: { unit: 'in', format: 'a4', orientation: 'portrait' } }; var btn = document.querySelector('.btn'); var originalText = btn.innerText; btn.innerText = 'Generating...'; btn.disabled = true; html2pdf().set(opt).from(element).save().then(function() { btn.innerText = originalText; btn.disabled = false; }); }<\/script></body></html>`;
+                const invoiceWindow = window.open('', '_blank');
+                if (invoiceWindow) { invoiceWindow.document.write(invoiceHTML); invoiceWindow.document.close(); } else { alert("Popup blocked! Please allow popups for this site to generate invoices."); }
+            });
+
+            // ===== OTHER =====
+            function renderFacilities() { document.getElementById('facilitiesGrid').innerHTML = facilitiesData.map(fac => `<div class="facility-card fade-up"><div class="facility-icon"><svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg></div><h4 class="font-bold text-lg mb-1">${fac.name}</h4><p class="text-xs text-[var(--fg-muted)] mb-3">${fac.desc}</p><span class="status-badge status-stable">${fac.status}</span></div>`).join(''); }
+            function renderChart() { const container = document.getElementById('chartArea'); if(!container) return; const maxVal = Math.max(...chartData.map(d => d.in + d.out)); if(maxVal === 0) return; container.innerHTML = chartData.map(d => `<div class="chart-row"><div class="chart-label">${d.day}</div><div class="chart-bars"><div class="bar-in" style="width: ${(d.in/maxVal)*100}%">${d.in}</div><div class="bar-out" style="width: ${(d.out/maxVal)*100}%">${d.out}</div></div></div>`).join(''); }
+            
+            const aiSendBtn = document.getElementById('aiSendBtn');
+            const aiUserInput = document.getElementById('aiUserInput');
+            const aiChatBox = document.getElementById('aiChatBox');
+            aiSendBtn.addEventListener('click', () => { const msg = aiUserInput.value.trim(); if(!msg) return; const d = document.createElement('div'); d.className='ai-msg user'; d.textContent=msg; aiChatBox.appendChild(d); aiUserInput.value=''; setTimeout(() => { const b = document.createElement('div'); b.className='ai-msg bot'; b.textContent="I am analyzing your query. Please consult a specialist for medical advice."; aiChatBox.appendChild(b); }, 800); });
+
+            document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { patientModal.classList.remove('show'); bookingModal.classList.remove('show'); dashSidebar.classList.remove('mobile-open'); } });
+
+            init();
+        });
+    </script>
+</body>
+</html>
